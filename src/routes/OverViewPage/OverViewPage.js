@@ -299,7 +299,12 @@ export const OverViewPage = () => {
                           You don&apos;t have the required permissions to
                           download remediation plans.
                         </div>
-                      ) : null
+                      ) : (
+                        <div>
+                          Select one or more remediation plans from the table
+                          bellow.
+                        </div>
+                      )
                     }
                   />
                 ),

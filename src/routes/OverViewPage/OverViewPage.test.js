@@ -3,6 +3,7 @@ import React from 'react';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
+import { useRawTableState } from 'bastilian-tabletools';
 import configureStore from 'redux-mock-store';
 import promiseMiddleware from 'redux-promise-middleware';
 import { Provider as ReduxProvider } from 'react-redux';
@@ -121,22 +122,10 @@ jest.mock('../../Utilities/Hooks/api/useRemediations', () => ({
   }),
 }));
 
-jest.mock(
-  '../../Utilities/DownloadPlaybookButton',
-  () => ({
-    DownloadPlaybookButton: ({ onClick, selectedItems }) => (
-      <button
-        data-testid="download-btn"
-        disabled={!selectedItems?.length}
-        onClick={onClick}
-      >
-        Download
-      </button>
-    ),
-    download: jest.fn(),
-  }),
-  { virtual: true },
-);
+jest.mock('../../Utilities/DownloadPlaybookButton', () => ({
+  ...jest.requireActual('../../Utilities/DownloadPlaybookButton'),
+  download: jest.fn(),
+}));
 
 jest.mock(
   '@redhat-cloud-services/frontend-components-utilities/interceptors',
@@ -290,12 +279,12 @@ afterAll(() => JSON.stringify.mockRestore());
 
 const mockStore = configureStore([promiseMiddleware]);
 
-const renderPage = (customStore) => {
+const renderPage = (customStore, permissions = {}) => {
   const store = customStore || mockStore({});
   return render(
     <ReduxProvider store={store}>
       <PermissionContext.Provider
-        value={{ permissions: { write: true, read: true } }}
+        value={{ permissions: { write: true, read: true, ...permissions } }}
       >
         <MemoryRouter>
           <OverViewPageProvider />
@@ -368,6 +357,7 @@ describe('OverViewPage', () => {
   beforeEach(() => {
     // Clear all mocks first to prevent leakage from other test files
     jest.clearAllMocks();
+    useRawTableState.mockReturnValue({ selected: [] });
 
     // Create a fresh Redux store for each test
     store = mockStore({});
@@ -651,6 +641,26 @@ describe('OverViewPage', () => {
     await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
     expect(download.mock.calls[0][0]).toEqual(['b']);
   });
+
+  it.each([
+    ['the user lacks download permission', false, ['a']],
+    ['no remediation plan is selected', true, []],
+  ])(
+    'shows a non-empty tooltip on the disabled Download button when %s',
+    async (_reason, inventoryHostsRead, selected) => {
+      const user = userEvent.setup();
+      useRawTableState.mockReturnValue({ selected });
+      const view = renderPage(store, { inventoryHostsRead });
+      cleanup = view.unmount;
+
+      const button = screen.getByRole('button', { name: 'Download' });
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+
+      await user.hover(button);
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(/\S/);
+    },
+  );
 
   it('shows Launch Quick Start button when remediations exist and triggers QS', async () => {
     const user = userEvent.setup();
