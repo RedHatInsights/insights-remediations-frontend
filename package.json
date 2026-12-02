@@ -27,7 +27,7 @@
     "@redhat-cloud-services/sources-client": "^3.0.24",
     "@sentry/webpack-plugin": "^5.4.1",
     "@unleash/proxy-client-react": "^6.0.1",
-    "axios": "^1.20.0",
+    "axios": "^1.21.0",
     "bastilian-tabletools": "^2.31.0",
     "classnames": "^2.5.1",
     "p-all": "^5.0.1",
